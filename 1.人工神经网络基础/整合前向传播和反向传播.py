@@ -2,8 +2,8 @@
 import numpy as np
 from copy import deepcopy
 import matplotlib.pyplot as plt
-x = np.array([[1,1]])
-y = np.array([[0]])
+x = np.array([[1,1]]) #（1,2）
+y = np.array([[0]]) #（1,1）
 def feed_forward(inputs, outputs, weights):
     pre_hidden = np.dot(inputs,weights[0])+ weights[1]
     hidden = 1/(1+np.exp(-pre_hidden))
@@ -11,7 +11,7 @@ def feed_forward(inputs, outputs, weights):
     mean_squared_error = np.mean(np.square(out - outputs))
     return mean_squared_error
 
-def update_weights(inputs, outputs, weights, lr):
+def update_weights(inputs, outputs, weights, lr):#自己去学习链式法则
     original_weights = deepcopy(weights)
     temp_weights = deepcopy(weights)
     updated_weights = deepcopy(weights)
@@ -24,7 +24,7 @@ def update_weights(inputs, outputs, weights, lr):
             grad = (_loss_plus - original_loss)/(0.0001)#用数值微分的方式估算梯度
             updated_weights[i][index] -= grad*lr
     return updated_weights, original_loss
-W = [
+W = [#从这里可以看出，隐藏层为3个神经元
     np.array([[-0.0053, 0.3793],
               [-0.5820, -0.5204],
               [-0.2723, 0.1896]], dtype=np.float32).T,
@@ -35,12 +35,12 @@ W = [
 losses = []
 for epoch in range(100):
     W, loss = update_weights(x,y,W,0.01)
-    losses.append(loss)
+    losses.append(loss)#记录每轮的loss
 
 print('Epoch:', epoch, 'Loss:', loss)
 [print(w) for w in W]
 pre_hidden = np.dot(x,W[0]) + W[1]
-hidden = 1/(1+np.exp(-pre_hidden))
+hidden = 1/(1+np.exp(-pre_hidden)) # sigmoid activation function
 out = np.dot(hidden, W[2]) + W[3]
 
 print("out:", out)

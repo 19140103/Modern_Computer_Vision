@@ -51,7 +51,8 @@ import torch
 # print('Max:', x.shape, x.max())
 # print('Max along dim 0:', x.shape, x.max(dim=0))#提取行里面的最大值，第一个元素是最大值，第二个元素是索引
 # print('Max along dim 1:', x.shape, x.max(dim=1))#提取列里面的最大值，第一个元素是最大值，第二个元素是索引
-##置换一个张量对象的维数
+##9.置换一个张量对象的维数
 # x = torch.randn(10,20,30)
 # z = x.permute(2,0,1) # np.permute() 2->0,0->1,1->2
 # print('Permute dimensions:', x.shape, z.shape)
+##10.
