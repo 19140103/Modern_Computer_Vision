@@ -17,7 +17,7 @@ import torch
 # t1 = torch.zeros((3, 4))
 # t2 = torch.ones((2, 3, 4))
 ##4.生成随机数的张量0-10之间
-torch.randint(0, 10, (3, 4))
+#torch.randint(0, 10, (3, 4))
 ##5.生成随机数的张量0-1之间
 # print(torch.rand(3, 4))
 ##6.从numpy数组转换为张量
