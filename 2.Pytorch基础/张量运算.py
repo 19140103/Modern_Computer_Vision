@@ -1,4 +1,5 @@
 import torch
+import numpy as np
 ##1.元素级乘法
 # x = torch.tensor([[1,2,3,4], [5,6,7,8]])
 # print(x * 10)# 元素级乘法
@@ -55,4 +56,4 @@ import torch
 # x = torch.randn(10,20,30)
 # z = x.permute(2,0,1) # np.permute() 2->0,0->1,1->2
 # print('Permute dimensions:', x.shape, z.shape)
-##10.
+

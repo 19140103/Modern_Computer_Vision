@@ -9,7 +9,7 @@ def feed_forward(inputs, outputs, weights):#计算损失
     out = np.dot(hidden, weights[2]) + weights[3]
     mean_squared_error = np.mean(np.square(out - outputs))
     return mean_squared_error
-def update_weights(inputs, outputs, weights, lr):#计算梯度并更新权重
+def update_weights(inputs, outputs, weights, lr):#计算梯度并更新权重，数值微分朴素实现
     original_weights = deepcopy(weights)
     temp_weights = deepcopy(weights)
     updated_weights = deepcopy(weights)
