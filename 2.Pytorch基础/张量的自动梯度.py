@@ -27,9 +27,15 @@ def feed_forward(inputs, outputs, weights):
     out = torch.matmul(hidden, weights[2]) + weights[3]
     mean_squared_error = torch.mean(torch.square(out - outputs))
     return mean_squared_error
-loss = feed_forward(x, y, W)
-print(loss)
-loss.backward() # 反向传播***就是输出张量loss对输入张量w求偏导数***“（即 ∂loss/∂w,可以理解为∂y/∂x）。
-print([w.grad for w in W])# 打印各层的梯度
-updated_W = [w-w.grad for w in W]#没有*lr学习率控制，简单的梯度下降
-print([w for w in updated_W])# 打印更新后的各层参数
+
+for epoch in range(3):  # 迭代3次
+    loss = feed_forward(x, y, W)
+    print(f"第{epoch + 1}次迭代，损失：{loss.item()}")
+    loss.backward()  # 第1次反向传播：计算梯度并存在W[i].grad中
+    # 反向传播***就是输出张量loss对输入张量w求偏导数***“（即 ∂loss/∂w,可以理解为∂y/∂x）。
+    # 如果这里不清空梯度，下一次backward()会累加到W[i].grad中，导致梯度爆炸。
+    with torch.no_grad():#关闭梯度计算，避免反向传播过程中计算梯度
+        for i in range(len(W)):
+            W[i] -= W[i].grad  # 参数更新 learning_rate * W[i].grad
+            W[i].grad.zero_()  # 清空当前参数的梯度，避免累加
+            print(f"第{i+1}层参数更新后的值：{W[i]}")#注意定义原始W时，使用了转置T，所以注意输入和输出的维度是一样的。
