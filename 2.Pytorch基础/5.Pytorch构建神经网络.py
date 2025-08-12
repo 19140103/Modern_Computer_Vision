@@ -13,6 +13,7 @@ X = X.to(device)
 Y = Y.to(device)
 ##定义 neural network
 import torch.nn as nn
+torch.manual_seed(1)#设置随机种子,确保 reproducible
 class MyNeuralNet(nn.Module):#nn.Module是所有神经网络的基类,强制继承
     def __init__(self):
         super().__init__()#初始化父类，确保继承nn.Module的所有属性和方法
@@ -26,6 +27,13 @@ class MyNeuralNet(nn.Module):#nn.Module是所有神经网络的基类,强制继�
         x = self.hidden_to_output_layer(x)
         return x
 mynet = MyNeuralNet().to(device)#将神经网络实例化并转移到GPU中
+############################################验证定义的神经网络Layers和参数#####################################################################
+print(mynet.input_to_hidden_layer.weight)#打印“输入层到隐藏层” 这个线性层的权重矩阵，确认line21的结果
+mynet.parameters()#可学习参数的迭代器，收集网络中所有需要被优化器更新的参数（权重和偏置），第一组权重（8,2），第二组偏置（8,），第三组权重（1,8），第四组偏置（1,）
+for par in mynet.parameters():
+    print(par)
+##########################################################################################################################################
+
 loss_func = nn.MSELoss()#均方误差损失函数
 ##定义优化器
 from torch.optim import SGD#随机梯度下降优化器
