@@ -34,13 +34,15 @@ class FMNISTDataset(Dataset):
 from torch.optim import SGD, Adam
 def get_model():
     model = nn.Sequential(
-        nn.Linear(28 * 28, 1000),
+        nn.Linear(28 * 28, 1000),#输入n个样本点，展平28*28=784个特征，1000个隐藏层节点，得到隐藏层输出（n,1000）输出1000个特征。偏置为（1000,）一维张量[一行1000个逗号分隔的数据]而不是（1,1000）二维张量[[一行1000个逗号分隔的数据]]
         nn.ReLU(),
+        #nn.Linear(1000, 1000),#构建更深的2层隐藏层神经网络
+        #nn.ReLU(),
         nn.Linear(1000, 10)
     ).to(device)
 
     loss_fn = nn.CrossEntropyLoss()
-    optimizer = Adam(model.parameters(), lr=1e-2)#Adam优化器,适用于大规模数据集
+    optimizer = Adam(model.parameters(), lr=1e-2)#Adam优化器,收敛快，适用于大规模数据集,数量不足可能因快速拟合细节而导致过拟合。SGD收敛较慢，泛化性优于Adam,不易过拟合。
     return model, loss_fn, optimizer
 ##定义训练函数
 def train_batch(x, y, model, opt, loss_fn):#训练一个批次
@@ -136,7 +138,14 @@ plt.gca().set_yticklabels(['{:.0f}%'.format(x*100) for x in plt.gca().get_yticks
 plt.legend()
 plt.grid('off')
 plt.show()
-
+##过拟合问题
+# 过拟合问题是指模型在训练集上表现良好，但是在测试集上性能很差，原因可能是模型过于复杂，或者训练数据不足，迭代次数过多等。
+# 训练集损失（Train Loss）：持续下降，最终达到很低的水平（甚至接近 0）
+# 测试集损失（Val Loss）：初期随训练集损失一起下降（模型泛化能力提升），但在某个迭代点后开始上升，可能被噪声干扰
+# 训练集准确度（Train Accuracy）：持续上升，但最终达到很高的水平（甚至接近 100%）
+# 测试集准确度（Val Accuracy）：初期随训练集准确度一起上升，但在某个迭代点后开始下降，可能被噪声干扰
+##欠拟合问题
+# 欠拟合问题是指模型在训练集上表现很差，在测试集上性能很差，原因可能是模型过于简单，或者训练数据不足，迭代次数过少等。
 
 
 
