@@ -18,7 +18,8 @@ def get_model():
     for param in model.parameters():#将 VGG16 原有层的参数设置为 “不参与训练”（冻结）,减少训练参数数量，降低计算成本，防止过拟合。
         param.requires_grad = False#当我需要fine-tune(微调)模型特征提取部分时，可以部分解冻，重新训练。
     model.avgpool = nn.AdaptiveAvgPool2d(output_size=(1,1))#将 VGG16 原有的池化层替换为自适应平均池化层，无论输入特征图的尺寸如何，都能输出固定的1×1大小的特征图（通道数仍为 512，与 VGG16 最后一层卷积输出一致）。
-    model.classifier = nn.Sequential(nn.Flatten(),#展平：将512×1×1的特征图转换为512维向量
+    model.classifier = nn.Sequential(# 重新定义分类器
+    nn.Flatten(),#展平：将512×1×1的特征图转换为512维向量
     nn.Linear(512, 128),#全连接层：将512维特征降维至128维
     nn.ReLU(),
     nn.Dropout(0.2),
