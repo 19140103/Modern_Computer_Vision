@@ -12,7 +12,7 @@ device = 'cuda' if torch.cuda.is_available() else 'cpu'
 model = models.vgg16(pretrained=True).to(device)#加载预训练模型，利用大规模图像数据训练好的特征提取能力。
 summary(model, torch.zeros(1,3,224,224));#(批量大小, 通道数, 高度, 宽度)->（单张 224×224 的 RGB 图像）
 print(model)
-#因无法注册www.kaggle.com，无法查看数据集，故无法展示数据集的预处理过程。
+#因无法注册www.kaggle.com，无法查看数据集，故无法展示数据集的预处理过程，只写了模型结构。
 def get_model():
     model = models.vgg16(pretrained=True)#从 PyTorch 模型库加载预训练的 VGG16 模型（在 ImageNet 上训练过的权重）。
     for param in model.parameters():#将 VGG16 原有层的参数设置为 “不参与训练”（冻结）,减少训练参数数量，降低计算成本，防止过拟合。
