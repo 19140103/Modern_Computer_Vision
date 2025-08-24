@@ -38,7 +38,7 @@ def get_model():
         nn.ReLU(),
         #nn.Dropout(0.3),#dropout层，随机丢弃30%的神经元
         nn.Linear(1000, 10)
-        #nn.Softmax(dim=-1)#softmax层，将输出转换为概率值，输出范围为0-1，表示模型对各个类别的置信度。dim=-1表示在类别维度上归一化。
+        #nn.Softmax(dim=-1)#softmax层，将输出转换为概率值，输出范围为0-1，表示模型对各个类别的“置信度”。dim=-1表示在类别维度上归一化。
     ).to(device)
     loss_fn = nn.CrossEntropyLoss()#分类问题建议使用交叉熵损失函数，如果使用softmax作为输出层，则使用nn.NLLLoss()。
     optimizer = SGD(model.parameters(), lr=1e-2)#优化器为随机梯度下降，学习率为0.01，如果收敛缓慢，可以尝试增加动量参数momentum=0.9。
