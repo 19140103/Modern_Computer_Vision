@@ -8,7 +8,7 @@ import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"  # 添加这行，放在所有库导入之前,避免遇到OMP错误
 from torchvision import datasets
 import torch
-data_folder = '/content/' # This can be any directory you want to download FMNIST to
+data_folder = 'dataset2' # This can be any directory you want to download FMNIST to
 fmnist = datasets.FashionMNIST(data_folder, download=True, train=True)
 tr_images = fmnist.data
 tr_targets = fmnist.targets
@@ -51,15 +51,15 @@ def train_batch(x, y, model, opt, loss_fn):
     prediction = model(x)
     #1.正常计算交叉熵损失
     batch_loss = loss_fn(prediction, y)#用交叉熵作为损失函数计算损失
-    #2.L1正则化Regularization，模型关注真正有用的东西，避免过拟合
+    #2.L1正则化Regularization，给模型参数添加“绝对值惩罚项”，模型关注真正有用的东西，避免过拟合
     # l1_regularization = 0#初始化L1正则化的总惩罚项为0
     # for param in model.parameters():#遍历模型返回的所有参数
-    #     l1_regularization += torch.norm(param, 1)#计算L1范数，即参数绝对值之和[2,-3,1]=6
-    # batch_loss = loss_fn(prediction, y) + 0.0001 * l1_regularization,#正则化，使得小权重更容易被清零（梯度小，留下了更重要的权重，大权重变低，降低了过拟合的风险。总损失 = 原始预测损失 + λ×|w|（比如 5.0 + 0.1×|w|）
+    #     l1_regularization += torch.norm(param, 1)#1是指计算L1范数，即参数绝对值之和[w1,w2,b]->[2,-3,1]=6
+    # batch_loss = loss_fn(prediction, y) + 0.0001 * l1_regularization,#正则化让大参数变小，小参数变0。总损失 = 原始预测损失 + λ×|w|（比如 5.0 + 0.0001×|w|）
     #3.L2正则化Regularization，模型关注真正有用的东西，避免过拟合
     # l2_regularization = 0
     # for param in model.parameters():
-    #   l2_regularization += torch.norm(param,2)#计算L2范数，即参数平方和的开方[2,-3,1]=3.7417
+    #   l2_regularization += torch.norm(param,2)#2是指计算L2范数，即参数平方和的开方[2,-3,1]=3.7417
     # batch_loss = loss_fn(prediction, y) + 0.01*l2_regularization#适当提高正则化参数
 
 
@@ -113,17 +113,17 @@ for epoch in range(30):
     train_epoch_accuracy = np.mean(train_epoch_accuracies)#计算当前epoch的训练集平均准确度，将布尔转为0-1的浮点数，然后求平均
     train_accuracies.append(train_epoch_accuracy)  # 将当前epoch的训练集准确度添加到列表中
 
-    val_epoch_losses, val_epoch_accuracies = [], []#初始化测试集的损失和准确度列表
+    val_epoch_losses, val_epoch_accuracies = [], []  # 初始化测试集的损失和准确度列表
     for ix, batch in enumerate(iter(val_dl)):
         x, y = batch
-        batch_loss = val_loss(x, y, model, loss_fn)#仅向前传播，不更新参数
-        val_epoch_losses.append(batch_loss)  # 将当前epoch的测试集损失添加到列表中
-        val_is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
-        val_epoch_accuracies.extend(val_is_correct)#将当前批次的样本准确度True/False添加到列表中
+        val_batch_loss = val_loss(x, y, model, loss_fn)  # 仅向前传播，不更新参数
+        val_epoch_losses.append(val_batch_loss)  # 将当前epoch的测试集损失添加到列表中
+        val_is_correct = accuracy(x, y, model)  # 计算当前批次的样本准确度
+        val_epoch_accuracies.extend(val_is_correct)  # 将当前批次的样本准确度True/False添加到列表中
     val_epoch_loss = np.mean(val_epoch_losses)  # 计算当前epoch的测试集平均损失
     val_losses.append(val_epoch_loss)  # 将当前epoch的测试集损失和准确度添加到列表中
     val_epoch_accuracy = np.mean(val_epoch_accuracies)  # 计算当前epoch的测试集平均准确度，将布尔转为0-1的浮点数，然后求平均
-    val_accuracies.append(val_epoch_accuracy)#之所以不用extend,是因为val_epoch_accuracy是一个浮点数，而train_epoch_accuracies是一个列表
+    val_accuracies.append(val_epoch_accuracy)  # 之所以不用extend,是因为val_epoch_accuracy是一个浮点数，而train_epoch_accuracies是一个列表
 #绘制神经网络中不同参数（权重和偏置）的数值分布直方图
 for ix, par in enumerate(model.parameters()):
     if (ix == 0):#连接输入层到隐藏层的权重分布

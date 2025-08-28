@@ -1,10 +1,10 @@
-#沿用第3节的代码，实现不同批大小的影响。
+#沿用第3节的代码，实现不同批大小的影响,课后作业是明白什么是混淆矩阵，准确率、精确度、召回率、F1-score等概念，并能够解释它们的含义。
 import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"  # 添加这行，放在所有库导入之前,避免遇到OMP错误
 from torchvision import datasets
 import torch
 ##下载训练集
-data_folder = '~/data/FMNIST' # C:\Users\Administrator\data\FMNIST
+data_folder = 'dataset2'
 fmnist = datasets.FashionMNIST(data_folder, download=True, train=True)
 tr_images = fmnist.data
 tr_targets = fmnist.targets
@@ -60,7 +60,7 @@ def accuracy(x, y, model):
     # at the top of function, only difference
     # being, grad is not computed in the with scope
     with torch.no_grad():#不计算梯度
-        prediction = model(x)##虽然反向传播才会计算梯度，但是前向传播时会为反向传播构建计算图，因此这里需要关闭梯度计算，提高效率
+        prediction = model(x)
     max_values, argmaxes = prediction.max(-1)
     is_correct = argmaxes == y
     return is_correct.cpu().numpy().tolist()
@@ -69,7 +69,7 @@ def get_data():
     train = FMNISTDataset(tr_images, tr_targets)
     trn_dl = DataLoader(train, batch_size=1000, shuffle=True)
     val = FMNISTDataset(val_images, val_targets)
-    val_dl = DataLoader(val, batch_size=len(val_images), shuffle=False)#测试集的批大小为整个测试集大小，为了和训练集一致，也是用DataLoader,shuffle=False主要是为了保证评估可复现性和结果可解释性
+    val_dl = DataLoader(val, batch_size=len(val_images), shuffle=False)#加入独立验证集，测试模型泛化能力。测试集的批大小为整个测试集大小10000，为了和训练集一致，也是用DataLoader,shuffle=False主要是为了保证评估可复现性和结果可解释性
     return trn_dl, val_dl
 ##定义测试集损失函数
 @torch.no_grad()
@@ -88,23 +88,23 @@ for epoch in range(5):
     train_epoch_losses, train_epoch_accuracies = [], []# 临时存储当前epoch的训练批次损失和样本准确率
     for ix, batch in enumerate(iter(trn_dl)):
         x, y = batch
-        batch_loss = train_batch(x, y, model, optimizer, loss_fn)
-        train_epoch_losses.append(batch_loss)
+        train_batch_loss = train_batch(x, y, model, optimizer, loss_fn)
+        train_epoch_losses.append(train_batch_loss)
     train_epoch_loss = np.array(train_epoch_losses).mean()#计算当前epoch的训练集平均损失
     train_losses.append(train_epoch_loss)  # 将当前epoch的训练集损失保存到列表中
 
     for ix, batch in enumerate(iter(trn_dl)):
         x, y = batch
-        is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
-        train_epoch_accuracies.extend(is_correct)#将当前批次的样本准确度True/False添加到列表中
+        train_is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
+        train_epoch_accuracies.extend(train_is_correct)#将当前批次的样本准确度True/False添加到列表中
     train_epoch_accuracy = np.mean(train_epoch_accuracies)#计算当前epoch的训练集平均准确度，将布尔转为0-1的浮点数，然后求平均
     train_accuracies.append(train_epoch_accuracy)  # 将当前epoch的训练集准确度添加到列表中
 
     val_epoch_losses, val_epoch_accuracies = [], []#初始化测试集的损失和准确度列表
     for ix, batch in enumerate(iter(val_dl)):
         x, y = batch
-        batch_loss = val_loss(x, y, model, loss_fn)#仅向前传播，不更新参数
-        val_epoch_losses.append(batch_loss)  # 将当前epoch的测试集损失添加到列表中
+        val_batch_loss = val_loss(x, y, model, loss_fn)#仅向前传播，不更新参数
+        val_epoch_losses.append(val_batch_loss)  # 将当前epoch的测试集损失添加到列表中
         val_is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
         val_epoch_accuracies.extend(val_is_correct)#将当前批次的样本准确度True/False添加到列表中
     val_epoch_loss = np.mean(val_epoch_losses)  # 计算当前epoch的测试集平均损失

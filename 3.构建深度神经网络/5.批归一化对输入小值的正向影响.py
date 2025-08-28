@@ -2,7 +2,7 @@ import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"  # 添加这行，放在所有库导入之前,避免遇到OMP错误
 from torchvision import datasets
 import torch
-data_folder = '/content/' # This can be any directory you want to download FMNIST to
+data_folder = 'dataset2' # This can be any directory you want to download FMNIST to
 fmnist = datasets.FashionMNIST(data_folder, download=True, train=True)
 tr_images = fmnist.data
 tr_targets = fmnist.targets
@@ -11,7 +11,7 @@ val_images = val_fmnist.data
 val_targets = val_fmnist.targets
 import matplotlib.pyplot as plt
 import numpy as np
-from torch.utils.data import Dataset, DataLoader
+from torch.utils.data import Dataset, DataLoader# Utilities工具包
 import torch
 import torch.nn as nn
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
@@ -28,14 +28,14 @@ class FMNISTDataset(Dataset):
 
 from torch.optim import SGD, Adam
 def get_model():
-    class neuralnet(nn.Module):
+    class neuralnet(nn.Module):#多层感知机（Multi-Layer Perceptron，MLP）是全连接层FC的 “有序组合”，通过多层全连接 + 非线性激活，实现对复杂非线性关系的拟合。
         def __init__(self):
             super().__init__()
             self.input_to_hidden_layer = nn.Linear(784,1000)
-            #self.batch_norm = nn.BatchNorm1d(1000)##新增批归一化层，一般归一化和x/255结合使用，解决不同阶段的问题
+            self.batch_norm = nn.BatchNorm1d(1000)##新增批归一化层，一般归一化和x/255结合使用，解决不同阶段的问题
             self.hidden_layer_activation = nn.ReLU()
             self.hidden_to_output_layer = nn.Linear(1000,10)
-        def forward(self, x):#返回输出层的值x2和隐藏层的激活值x1
+        def forward(self, x):#返回输出层的值x2和隐藏层的激活值x1，稍微复杂的网络需要手动编写forward函数，简单网络可以直接使用sequencial
             x = self.input_to_hidden_layer(x)
             x1 = self.hidden_layer_activation(x)
             x2= self.hidden_to_output_layer(x1)
@@ -53,7 +53,7 @@ def get_model():
     return model, loss_fn, optimizer
 
 def train_batch(x, y, model, opt, loss_fn):
-    prediction = model(x)[0]#这里只需要输出层的值
+    prediction = model(x)[0]#多个 outputs 使用 [0] 索引
     batch_loss = loss_fn(prediction, y)
     batch_loss.backward()
     opt.step()
@@ -102,17 +102,17 @@ for epoch in range(100):
     train_epoch_accuracy = np.mean(train_epoch_accuracies)#计算当前epoch的训练集平均准确度，将布尔转为0-1的浮点数，然后求平均
     train_accuracies.append(train_epoch_accuracy)  # 将当前epoch的训练集准确度添加到列表中
 
-    val_epoch_losses, val_epoch_accuracies = [], []#初始化测试集的损失和准确度列表
+    val_epoch_losses, val_epoch_accuracies = [], []  # 初始化测试集的损失和准确度列表
     for ix, batch in enumerate(iter(val_dl)):
         x, y = batch
-        batch_loss = val_loss(x, y, model, loss_fn)#仅向前传播，不更新参数
-        val_epoch_losses.append(batch_loss)  # 将当前epoch的测试集损失添加到列表中
-        val_is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
-        val_epoch_accuracies.extend(val_is_correct)#将当前批次的样本准确度True/False添加到列表中
+        val_batch_loss = val_loss(x, y, model, loss_fn)  # 仅向前传播，不更新参数
+        val_epoch_losses.append(val_batch_loss)  # 将当前epoch的测试集损失添加到列表中
+        val_is_correct = accuracy(x, y, model)  # 计算当前批次的样本准确度
+        val_epoch_accuracies.extend(val_is_correct)  # 将当前批次的样本准确度True/False添加到列表中
     val_epoch_loss = np.mean(val_epoch_losses)  # 计算当前epoch的测试集平均损失
     val_losses.append(val_epoch_loss)  # 将当前epoch的测试集损失和准确度添加到列表中
     val_epoch_accuracy = np.mean(val_epoch_accuracies)  # 计算当前epoch的测试集平均准确度，将布尔转为0-1的浮点数，然后求平均
-    val_accuracies.append(val_epoch_accuracy)#之所以不用extend,是因为val_epoch_accuracy是一个浮点数，而train_epoch_accuracies是一个列表
+    val_accuracies.append(val_epoch_accuracy)  # 之所以不用extend,是因为val_epoch_accuracy是一个浮点数，而train_epoch_accuracies是一个列表
 ###绘制损失和准确度曲线
 epochs = np.arange(100)+1
 import matplotlib.ticker as mtick

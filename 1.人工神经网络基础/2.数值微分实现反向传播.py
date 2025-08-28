@@ -1,4 +1,3 @@
-##https://github.com/PacktPublishing/Modern-Computer-Vision-with-PyTorch
 from copy import deepcopy
 import numpy as np
 def line():
@@ -26,7 +25,7 @@ x = np.array([[1,1]]); y = np.array([[0]])
 W = [
     np.array([[-0.0053, 0.3793],
               [-0.5820, -0.5204],
-              [-0.2723, 0.1896]], dtype=np.float32).T,#转置
+              [-0.2723, 0.1896]], dtype=np.float32).T,#转置，datatype为float32
     np.array([-0.0140, 0.5607, -0.0628], dtype=np.float32),
     np.array([[ 0.1528, -0.1745, -0.1135]], dtype=np.float32).T,#转置
     np.array([-0.5516], dtype=np.float32)

@@ -15,11 +15,13 @@ import numpy as np
 # y = y.reshape(2,2)                # y.shape == (2, 2)
 # print(y)
 ##4.重塑张量形状(指定维度)
-# x = torch.randn(10,1,10)#服从标准正态分布（均值为 0，标准差为 1）的随机张量
+# x = torch.randn(10,1,10)# 10x1x10的张量
+# print(x)
 # z1 = torch.squeeze(x, 1) # similar to np.squeeze()，只能对维度为1的张量进行操作
 # # The same operation can be directly performed on
 # # x by calling squeeze and the dimension to squeeze out
 # z2 = x.squeeze(1)
+# print(z2)
 # assert torch.all(z1 == z2) # all the elements in both tensors are equal
 # print('Squeeze:\n', x.shape, z1.shape, z2.shape)
 ##5.增加维度的两种方式
@@ -36,11 +38,11 @@ import numpy as np
 # x = torch.randn(10,10)
 # z2, z3, z4 = x[None], x[:,None], x[:,:,None]
 # print(z2.shape, z3.shape, z4.shape)
-##6.不同张量的矩阵乘法
+#6.不同张量的矩阵乘法
 # x = torch.tensor([[1,2,3,4], [5,6,7,8]])
 # y = torch.tensor([[1], [1], [1], [1]])
 # print(torch.matmul(x, y))
-# print(x@y)
+# print(x@y)#等价于torch.matmul(x, y),dot(x, y)一般用于一维张量的乘法
 ##7.张量的连接
 # x = torch.randn(10,10,10)
 # z1 = torch.cat([x, x], dim=0) # 按行连接,dim也可以写成axis=0

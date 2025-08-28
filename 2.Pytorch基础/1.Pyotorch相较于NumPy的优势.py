@@ -5,12 +5,12 @@ import time
 import numpy as np
 
 # 1. 创建测试数据
-x_torch = torch.rand(1, 6400)  # 1*6400
-y_torch = torch.rand(6400, 5000)  # 6400*5000
+x_torch = torch.rand(1, 6400)  # 1*6400,1行6400列
+y_torch = torch.rand(6400, 5000)  # 6400*5000，6400行5000列
 
 # 2. 检查GPU
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-assert device == 'cuda', "This exercise requires a GPU"
+assert device == 'cuda', "This exercise requires a GPU"# 断言，如果没有GPU，则退出程序
 
 # 3. GPU上的PyTorch矩阵乘法（计时）
 x_gpu, y_gpu = x_torch.to(device), y_torch.to(device)
@@ -18,7 +18,7 @@ start = time.time()
 # 多次运行取平均（模拟%timeit的多次执行）
 for _ in range(1000):
     z = x_gpu @ y_gpu
-torch.cuda.synchronize()  # 等待GPU操作完成（关键：确保计时准确）
+torch.cuda.synchronize()  # 等待GPU操作完成（关键：确保同步计时准确）
 gpu_time = (time.time() - start) / 1000  # 平均每次耗时
 print(f"GPU上PyTorch矩阵乘法：{gpu_time:.6f}秒/次")
 

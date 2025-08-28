@@ -1,4 +1,3 @@
-##https://github.com/PacktPublishing/Modern-Computer-Vision-with-PyTorch
 from copy import deepcopy
 import numpy as np
 

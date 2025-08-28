@@ -8,7 +8,7 @@ import matplotlib.pyplot as plt
 ##1.准备数据集
 device = "cuda" if torch.cuda.is_available() else "cpu"
 from torchvision import datasets
-data_folder = '~/data/FMNIST' # This can be any directory you want to
+data_folder = 'dataset2' # This can be any directory you want to
 # download FMNIST to
 fmnist = datasets.FashionMNIST(data_folder, download=True, train=True)
 tr_images = fmnist.data
@@ -17,9 +17,9 @@ tr_targets = fmnist.targets
 class FMNISTDataset(Dataset):
     def __init__(self, x, y):
         x = x.float() / 255.0 # normalize pixel values to [0,1]，将像素值归一化到[0,1]，标准化后的数据分布更稳定，能让梯度下降更平滑，模型更容易学习到有效特征,参考sigmoid函数。可以将/255去掉执行，看对比效果。
-        x = x.view(-1,28*28)#-1匹配样本数量，将28*28图片大小，展平为一维
+        x = x.view(-1,28*28)#-1匹配样本数量，将N个28*28图片，展平为一维，形状为 (N, 784)
         self.x, self.y = x, y
-    def __getitem__(self, ix):
+    def __getitem__(self, ix):#告诉模型如何根据索引取出数据集中的样本
         x, y = self.x[ix], self.y[ix]
         return x.to(device), y.to(device)
     def __len__(self):
@@ -34,7 +34,7 @@ from torch.optim import SGD
 def get_model():
     model = nn.Sequential(
         nn.Linear(28 * 28, 1000),#全连接层，输入28*28，输出1000
-        #nn.BatchNorm1d(1000),#批归一化层，对输入进行归一化（标准化）处理，提高模型训练的鲁棒性（稳定性）
+        #nn.BatchNorm1d(1000),#批归一化层，对输入进行归一化（标准化）处理，提高模型训练的鲁棒性（稳定性），梯度更稳定。
         nn.ReLU(),
         #nn.Dropout(0.3),#dropout层，随机丢弃30%的神经元
         nn.Linear(1000, 10)
@@ -65,7 +65,7 @@ def accuracy(x, y, model):
     prediction = model(x)#前向传播,prediction的 shape 为 (batch_size, num_classes)（例如32,10），num_classes为10个分类数对应的预测概率
     # compute if the location of maximum in each row coincides
     # with ground truth
-    max_values, argmaxes = prediction.max(-1)#“-1”为在num_classes维度上进行操作。返回每行最大值对应的具体类别和最大值所在位置索引。此处max_values的值并非概率值，因为没有接softmax层。
+    max_values, argmaxes = prediction.max(-1)#argmaxes为预测类别（ 0-9 ），max_values为预测类别得分。
     is_correct = argmaxes == y#argmaxes为预测类别，y为真实类别ground truth。返回一个布尔值列表，每个元素对应一个样本的预测是否正确。
     return is_correct.cpu().numpy().tolist()#将 NumPy 数组转换为 Python 原生列表，由 True 和 False 组成的 Python 列表，每个元素对应一个样本的预测是否正确。
 ##7.训练和评估网络

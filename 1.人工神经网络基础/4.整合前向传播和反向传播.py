@@ -1,4 +1,3 @@
-##https://github.com/PacktPublishing/Modern-Computer-Vision-with-PyTorch
 import numpy as np
 from copy import deepcopy
 import matplotlib.pyplot as plt
@@ -21,7 +20,7 @@ def update_weights(inputs, outputs, weights, lr):#自己去学习链式法则
             temp_weights = deepcopy(weights)
             temp_weights[i][index] += 0.0001
             _loss_plus = feed_forward(inputs, outputs, temp_weights)
-            grad = (_loss_plus - original_loss)/(0.0001)#用数值微分的方式估算梯度
+            grad = (_loss_plus - original_loss)/(0.0001)#用数值微分的方式估算梯度，后面会用链式法则求导
             updated_weights[i][index] -= grad*lr
     return updated_weights, original_loss
 W = [#从这里可以看出，隐藏层为3个神经元

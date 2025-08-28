@@ -37,7 +37,7 @@ for par in mynet.parameters():
 loss_func = nn.MSELoss()#均方误差损失函数
 ##定义优化器
 from torch.optim import SGD#随机梯度下降优化器
-opt = SGD(mynet.parameters(), lr = 0.001)#设置学习率为0.001,SGD优化器可以更新权重矩阵、biras，但是不更新超参数Lr
+opt = SGD(mynet.parameters(), lr = 0.001)#设置学习率为0.001,SGD优化器可以更新权重矩阵、bias，但是不更新超参数Lr
 ##训练神经网络
 loss_history = []#记录每一轮的损失值
 for _ in range(50):

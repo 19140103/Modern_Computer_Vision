@@ -55,11 +55,11 @@ class SegmentationDataset(Dataset):
         self.images_dir = images_dir  # 图像目录
         self.masks_dir = masks_dir  # 血管掩码目录
         self.disc_masks_dir = disc_masks_dir  # 视盘掩码目录（可选）
-        self.transform = transform  # 数据转换/增强逻辑
         self.image_size = DATASET_CONFIG["image_size"]  # 从全局配置读取尺寸
+        self.transform = transform  # 数据转换/增强逻辑
 
         # 获取图像文件名列表（过滤支持的格式）
-        self.images = [
+        self.images = [#在images_dir筛选出来的图像文件名列表
             f for f in os.listdir(images_dir)
             if f.endswith(('png', 'jpg', 'jpeg', 'tif', 'tiff'))
         ]
@@ -93,10 +93,10 @@ class SegmentationDataset(Dataset):
         # 读取并预处理血管掩码（灰度图→二值化，Resize）
         mask = cv2.imread(mask_path, cv2.IMREAD_GRAYSCALE)
         if mask is None:
-            raise ValueError(f"无法读取血管掩码文件：{mask_path}")
+            raise ValueError(f"无法读取血管掩码文件：{mask_path}")#确定能正常读取
         # 掩码Resize用最近邻插值（避免非整数类别），二值化到0-1
         mask = cv2.resize(mask, self.image_size, interpolation=cv2.INTER_NEAREST)
-        mask = (mask > 0).astype(np.uint8)  # 非0像素设为1（血管），0为背景
+        mask = (mask > 0).astype(np.uint8)  # 血管为白色255，背景为黑色0。布尔型非0像素设为1（血管），0为背景
         if mask.sum() == 0:# 验证是否有血管像素
             raise ValueError(
                 f"致命错误：掩码 {mask_path} 中无血管像素！\n"
@@ -117,7 +117,7 @@ class SegmentationDataset(Dataset):
             if disc_mask is not None:
                 # 预处理：Resize→二值化（视盘区域=0，非视盘区域=1，用于后续过滤）
                 disc_mask = cv2.resize(disc_mask, self.image_size, interpolation=cv2.INTER_NEAREST)
-                disc_mask = (disc_mask > 0).astype(np.uint8)# 视盘区域（原白色 255）→1，非视盘（原黑色 0）→0,反转视盘掩码，非常重要！
+                disc_mask = (disc_mask > 0).astype(np.uint8)# 视盘区域（原白色 255）→1，非视盘（原黑色 0）→0
 
 
         # 3. 应用数据转换/增强（同步处理图像、掩码）
@@ -136,7 +136,7 @@ class SegmentationDataset(Dataset):
         else:
             return image, mask
 
-    def _check_files(self):
+    def _check_files(self):#验证目录下是否有相应文件
         """私有方法：验证图像与掩码文件是否匹配（提前报错，避免训练中断）"""
         for img_name in self.images:
             prefix = img_name.split("_")[0]
@@ -161,13 +161,13 @@ class SegmentationDataset(Dataset):
 # ==============================================
 # 4. U-Net模型定义（按“子模块→完整模型”拆分，逻辑清晰）
 # ==============================================
-class DoubleConv(nn.Module):
+class DoubleConv(nn.Module):# “自定义 nn.Module 子类”
     """双层卷积模块：(Conv2d → BatchNorm2d → ReLU) × 2"""
 
     def __init__(self, in_channels, out_channels):
         super().__init__()#Conv2d → BatchNorm2d → ReLU → Dropout
-        self.double_conv = nn.Sequential(
-            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1),
+        self.double_conv = nn.Sequential(# “自定义 nn.Module 子类”,必须显示forward()方法
+            nn.Conv2d(in_channels, out_channels, kernel_size=3, padding=1),#默认步长=1
             nn.BatchNorm2d(out_channels),  # 批量归一化：加速收敛，缓解梯度消失
             nn.ReLU(inplace=True),  # 原地激活：节省内存
             nn.Dropout2d(p=0.2),  # Dropout：失活概率0.2（避免过多丢失特征）
@@ -187,15 +187,15 @@ class Down(nn.Module):
     def __init__(self, in_channels, out_channels):
         super().__init__()
         self.maxpool_conv = nn.Sequential(
-            nn.MaxPool2d(2),  # 步长2，尺寸减半
-            DoubleConv(in_channels, out_channels)  # 通道数翻倍，提取深层特征
+            nn.MaxPool2d(2),  # 第一步：尺寸减半（步长2）
+            DoubleConv(in_channels, out_channels)  # 第二步：使用DoubleConv将通道数翻倍，提取深层特征
         )
 
     def forward(self, x):
         return self.maxpool_conv(x)
 
 
-class Up(nn.Module):
+class Up(nn.Module):#此处转置卷积逻辑较为复杂，看forward部分三个步骤******
     """上采样模块：Upsample → 拼接 → DoubleConv（尺寸翻倍，通道数减半）"""
 
     def __init__(self, in_channels, out_channels, bilinear=True):
@@ -208,24 +208,24 @@ class Up(nn.Module):
             self.up = nn.ConvTranspose2d(in_channels, in_channels // 2, kernel_size=2, stride=2)
             self.conv = DoubleConv(in_channels, out_channels)
 
-    def forward(self, x1, x2):
+    def forward(self, x5, x4):#特意对照Unet的forward
         """
-        x1: 解码器深层特征（需上采样）
-        x2: 编码器对应层浅层特征（需拼接，补充细节）
+        x5: 解码器深层特征（需上采样）
+        x4: 编码器对应层浅层特征（需拼接，补充细节）
         """
-        # 1. 上采样x1到与x2同尺寸
-        x1 = self.up(x1)
+        # 1. 上采样x5到与x4同尺寸
+        x5 = self.up(x5)#************************************第一步：转置卷积上采样x5（解码器深层特征）******瓶颈层时，x5的通道数=down4输出的通道数1024,经过up操作1024/2=512，即x5的通道数=512
 
         # 2. 计算尺寸差异，填充x1（避免拼接时尺寸不匹配）
-        diffY = x2.size()[2] - x1.size()[2]  # 高度差异（PyTorch维度：[B,C,H,W]）
-        diffX = x2.size()[3] - x1.size()[3]  # 宽度差异
-        x1 = nn.functional.pad(
-            x1, [diffX // 2, diffX - diffX // 2, diffY // 2, diffY - diffY // 2]  # 填充顺序：左→右→上→下
+        diffY = x4.size()[2] - x5.size()[2]  # 高度差异（PyTorch维度：[B,C,H,W]）
+        diffX = x4.size()[3] - x5.size()[3]  # 宽度差异
+        x5 = nn.functional.pad(
+            x5, [diffX // 2, diffX - diffX // 2, diffY // 2, diffY - diffY // 2]  # 填充顺序：左→右→上→下
         )
 
-        # 3. 按通道拼接x2（浅层）和x1（上采样后深层），再通过双层卷积融合
-        x = torch.cat([x2, x1], dim=1)  # dim=1：通道维度拼接
-        return self.conv(x)
+        # 3. 按通道拼接x4（浅层）和x5（上采样后深层），再通过双层卷积融合
+        x = torch.cat([x4, x5], dim=1)  # ********************第二步：通道维度拼接（dim=1）******x4的通道数=down3输出的通道数512，x5的通道数=512，经过cat后x的通道数=1024
+        return self.conv(x)# *****************第三步：使用DoubleConv融合特征，将其压缩到out_channels******再将1024→512，即x的通道数=512
 
 
 class OutConv(nn.Module):
@@ -248,19 +248,19 @@ class UNet(nn.Module):
         self.n_classes = n_classes  # 输出类别数（如二分类=2）
         self.bilinear = bilinear  # 上采样方式
 
-        # 编码器（下采样：通道数64→128→256→512→1024）
-        self.inc = DoubleConv(n_channels, 64)  # 输入层：3→64
-        self.down1 = Down(64, 128)  # 下采样1：64→128
-        self.down2 = Down(128, 256)  # 下采样2：128→256
-        self.down3 = Down(256, 512)  # 下采样3：256→512
+        # 编码器（下采样）
+        self.inc = DoubleConv(n_channels, 64)
+        self.down1 = Down(64, 128)
+        self.down2 = Down(128, 256)
+        self.down3 = Down(256, 512)
         factor = 2 if bilinear else 1  # 双线性插值时通道数减半（避免解码器通道过多）
-        self.down4 = Down(512, 1024 // factor)  # 下采样4：512→512（bilinear=false）
+        self.down4 = Down(512, 1024 // factor)
 
-        # 解码器（上采样：通道数512→256→128→64）
-        self.up1 = Up(1024, 512 // factor, bilinear)  # 上采样1：1024→256 #定义时是inchannels//2，正好能匹配深层特征且能匹配cat后的通道数，非常巧妙
-        self.up2 = Up(512, 256 // factor, bilinear)  # 上采样2：512→128
-        self.up3 = Up(256, 128 // factor, bilinear)  # 上采样3：256→64
-        self.up4 = Up(128, 64, bilinear)  # 上采样4：128→64
+        # 解码器（上采样）
+        self.up1 = Up(1024, 512 // factor, bilinear)#bilinear=True时，此处的1024是down4输出的通道数+skip连接的通道数即down3输出的通道数
+        self.up2 = Up(512, 256 // factor, bilinear)
+        self.up3 = Up(256, 128 // factor, bilinear)
+        self.up4 = Up(128, 64, bilinear)
 
         # 输出层：64→2（二分类）
         self.outc = OutConv(64, n_classes)
@@ -268,17 +268,17 @@ class UNet(nn.Module):
     def forward(self, x):
         """前向传播：编码器→解码器→输出logits"""
         # 编码器：提取深层语义特征
-        x1 = self.inc(x)  # 输入→64通道
-        x2 = self.down1(x1)  # 下采样1→128通道
-        x3 = self.down2(x2)  # 下采样2→256通道
-        x4 = self.down3(x3)  # 下采样3→512通道
-        x5 = self.down4(x4)  # 下采样4→512通道（bilinear=false）
+        x1 = self.inc(x)
+        x2 = self.down1(x1)
+        x3 = self.down2(x2)
+        x4 = self.down3(x3)
+        x5 = self.down4(x4)
 
         # 解码器：上采样+跳跃连接（补充浅层细节）
-        x = self.up1(x5, x4)  # 上采样+拼接x4→256通道
-        x = self.up2(x, x3)  # 上采样+拼接x3→128通道
-        x = self.up3(x, x2)  # 上采样+拼接x2→64通道
-        x = self.up4(x, x1)  # 上采样+拼接x1→64通道
+        x = self.up1(x5, x4)
+        x = self.up2(x, x3)
+        x = self.up3(x, x2)
+        x = self.up4(x, x1)
 
         # 输出logits（每个像素的类别分数）
         logits = self.outc(x)#输出层：64→2（logits）
@@ -291,80 +291,81 @@ class UNet(nn.Module):
 # ==============================================
 # 5. 核心工具（Dice系数/损失计算：医学分割关键指标）
 # ==============================================
+def compute_dice(preds, masks, disc_masks=None, smooth=1e-5):#此处输入预测为preds，定义class DiceLoss时，输入为Logits
+    """
+    计算Dice相似系数（评估分割重叠度，范围0~1，值越大越好）
+    参数：
+        preds: 经过max处理的模型最终的预测掩码（tensor，shape=[B,H,W]，0=背景，1=血管）
+        masks: 真实掩码（tensor，shape=[B,H,W]，0=背景，1=血管）
+        disc_masks: 视盘掩码（tensor，shape=[B,H,W]，0=视盘，1=非视盘，用于排除视盘区域）
+        smooth: 平滑项（避免分母为0）
+    返回：
+        dice: 批量平均Dice系数（tensor）
+    """
+    # 转为float类型，避免整数运算溢出
+    preds = preds.float()
+    masks = masks.float()
+
+    # 应用视盘掩码：仅保留非视盘区域的计算（排除视盘干扰）
+    if disc_masks is not None:
+        preds = preds * disc_masks.float()  # 视盘区域设为0（不参与计算）
+        masks = masks * disc_masks.float()
+
+    # Dice公式：2*|A∩B| / (|A| + |B|)
+    intersection = (preds * masks).sum()  # 预测与真实血管的交集（批量总和）
+    union = preds.sum() + masks.sum()     # 预测或真实血管的并集（批量总和）
+    dice = (2. * intersection + smooth) / (union + smooth)  # 批量平均Dice
+    return dice
+
 class DiceLoss(nn.Module):
+    """
+    logits的形状为[B, C, H, W]（C 为类别数），则 pred 形状也为 [B, C, H, W]
+    """
     def __init__(self, smooth=1e-5, class_weights=None):
         super().__init__()
         self.smooth = smooth  # 避免分母为0
         self.class_weights = class_weights if class_weights is not None else torch.tensor(
             DATASET_CONFIG["class_weights"])
 
-    def forward(self, logits, mask, disc_mask=None):
+    def forward(self, logits, mask, disc_mask=None):#logits:模型输出，mask:真实标签，disc_mask:视盘掩码（可选）
         # 1. 转移权重到计算设备（与模型输出一致，如GPU）
         device = logits.device#将logits转移到计算设备，logits的形状为[B, C, H, W]
         self.class_weights = self.class_weights.to(device)#将类别权重转移到和logits相同的设备
 
         # 2. 计算所有类别的概率（softmax）
-        pred = torch.softmax(logits, dim=1)  #将 logits 转换为每个类别的概率分布（沿类别维度dim=1计算），输出pred形状为[B, 2, H, W]（每个像素在 C 个类别上的概率和为 1）。
+        pred = torch.softmax(logits, dim=1)  #将 logits 转换为每个类别的“概率分布”（沿类别维度dim=1计算），输出pred形状为[B, 2, H, W]（每个像素在 C 个类别上的概率和为 1）。
         mask = mask.float()#mask的形状为[B,H,W]，转为float类型，避免整数运算溢出
 
         # 3. 应用视盘掩码：（扩展维度匹配pred）
-        if disc_mask is not None:
-            pred = pred * disc_mask.float().unsqueeze(1)  # [B,H,W]→[B,2,H,W],在 C 维度上扩充一个维度，使得 pred 与 disc_mask 形状相同，便于后续计算
-            mask = mask * disc_mask.float()
+        if disc_mask is not None:#预测结果（pred）和真实标签（mask）区域对齐，仅保留非视盘区域的计算（排除视盘干扰）
+            pred = pred * disc_mask.float().unsqueeze(1)  # disc_mask的形状为[B,H,W]→[B,1,H,W],在 C 维度上扩充一个维度，使得 pred 与 disc_mask 形状相同，便于计算
+            mask = mask * disc_mask.float() #mask 与 disc_mask 形状相同，便于计算
 
         # 3. 计算Dice损失：对每个类别单独计算（1 - Dice系数，损失越小分割越好）,Dice公式：2*|A∩B| / (|A| + |B|)
         total_loss = 0.0
-        for cls in range(DATASET_CONFIG["n_classes"]):
-            pred_cls = pred[:, cls, :, :]  # 第cls类的预测概率
+        for cls in range(DATASET_CONFIG["n_classes"]):#对背景、血管分别计算Dice损失（0,1）
+            pred_cls = pred[:, cls, :, :]  #pred为[B, 2, H, W] ,将cls维度的概率分布图取出，pred_cls形状为[B,H,W]
             mask_cls = (mask == cls).float()  # 第cls类的真实掩码
             intersection = (pred_cls * mask_cls).sum()
             union = pred_cls.sum() + mask_cls.sum()
             dice_cls = (2 * intersection + self.smooth) / (union + self.smooth)
-            # 按类别权重加权（血管类权重20.0）
+            # 按类别权重加权:权重 * (1 - Dice)（损失越小越好）
             total_loss += self.class_weights[cls] * (1 - dice_cls)
             #
-        total_loss = total_loss / self.class_weights.sum()  # 关键修复！
+        total_loss = total_loss / self.class_weights.sum()  # 消除类别权重综合对损失值绝对大小的影响，让损失范围更稳定（0~1）
         return total_loss
-
-def compute_dice(pred, mask, disc_mask=None, smooth=1e-5):
-    """
-    计算Dice相似系数（评估分割重叠度，范围0~1，值越大越好）
-    参数：
-        pred: 模型预测掩码（tensor，shape=[B,H,W]，0=背景，1=血管）
-        mask: 真实掩码（tensor，shape=[B,H,W]，0=背景，1=血管）
-        disc_mask: 视盘掩码（tensor，shape=[B,H,W]，0=视盘，1=非视盘，用于排除视盘区域）
-        smooth: 平滑项（避免分母为0）
-    返回：
-        dice: 批量平均Dice系数（tensor）
-    """
-    # 转为float类型，避免整数运算溢出
-    pred = pred.float()
-    mask = mask.float()
-
-    # 应用视盘掩码：仅保留非视盘区域的计算（排除视盘干扰）
-    if disc_mask is not None:
-        pred = pred * disc_mask.float()  # 视盘区域设为0（不参与计算）
-        mask = mask * disc_mask.float()
-
-    # Dice公式：2*|A∩B| / (|A| + |B|)
-    intersection = (pred * mask).sum()  # 预测与真实血管的交集（批量总和）
-    union = pred.sum() + mask.sum()     # 预测或真实血管的并集（批量总和）
-    dice = (2. * intersection + smooth) / (union + smooth)  # 批量平均Dice
-
-    return dice
-# 🔧 调整说明：用数学符号注释Dice公式，直观易懂
-
 
 # ==============================================
 # 6. 训练与评估函数（按“训练→评估→测试”拆分，职责单一）
 # ==============================================
+#指导参数优化
 def train_epoch(model, dataloader, criterion, optimizer, device):#model初始化在main函数中
     """
     单轮训练函数：遍历训练集，更新模型参数
     返回：当前epoch的平均训练损失
     """
     model.train()  # 切换训练模式（启用Dropout/BatchNorm训练行为）
-    total_loss = 0.0
+    total_loss = 0.0#局部变量的初始化
 
     # 遍历训练集（tqdm显示进度条）
     for images, masks, disc_masks in tqdm(dataloader, desc="📌 训练中"):
@@ -378,7 +379,7 @@ def train_epoch(model, dataloader, criterion, optimizer, device):#model初始化
         outputs = model(images)  # outputs shape: [B, 2, H, W]（logits）
 
         # 2. 计算损失（Dice loss）
-        loss = criterion(outputs, masks, disc_masks)
+        loss = criterion(outputs, masks, disc_masks)#criterion = DiceLoss()隐式调用DiceLoss()函数，返回DiceLoss()的forward()函数值
 
         # 3. 反向传播与参数更新
         optimizer.zero_grad()  # 清零梯度（避免累积）
@@ -387,13 +388,13 @@ def train_epoch(model, dataloader, criterion, optimizer, device):#model初始化
         optimizer.step()  # 优化器更新模型参数
 
         # 累加当前批次总损失（loss.item()：tensor→Python数值）
-        total_loss += loss.item() * images.size(0)  # 乘以批次大小，避免批次不均导致偏差
+        total_loss += loss.item() * images.size(0)  # total_loss 需要累加整个数据集的总损失，因此需要用单批次平均损失乘以当前批次大小[B,C,H,W]，即平均损失*批次大小，然后累加
 
-    # 计算当前epoch的平均损失（总损失/训练集总样本数）
+    # 计算当前epoch的平均每个样本的损失（总损失/训练集总样本数），便于监控训练过程
     avg_train_loss = total_loss / len(dataloader.dataset)
     return avg_train_loss
 
-
+#监控过拟合 + 评估中间性能
 def evaluate(model, dataloader, criterion, device):
     """
     单轮评估函数（用于验证集）：不更新参数，评估泛化能力
@@ -428,7 +429,7 @@ def evaluate(model, dataloader, criterion, device):
     avg_val_dice = total_dice / len(dataloader.dataset)
     return avg_val_loss, avg_val_dice
 
-
+#输出最终效果
 def test(model, dataloader, device):
     """
     最终测试函数（用于测试集）：仅评估Dice系数，不计算损失
@@ -455,9 +456,6 @@ def test(model, dataloader, device):
     return avg_test_dice
 
 
-# 🔧 调整说明：1. 为3个函数添加“返回值说明”和“核心步骤注释”；2. 将`device`作为参数传入（原代码用全局变量，改为参数更灵活，支持多设备切换）；3. 在进度条desc中添加 emoji（📌），视觉上区分训练/评估/测试；4. 补充`torch.max`的`dim=1`说明（通道维度取最大值）；5. 优化损失累加的注释，明确“乘以批次大小”的原因
-
-
 # ==============================================
 # 7. 数据转换逻辑（按“训练→验证→测试”拆分，避免混淆）
 # ==============================================
@@ -473,7 +471,7 @@ def get_transforms():
         A.Rotate(limit=10, p=0.5),  # 50%概率±10°旋转（避免血管变形）
         A.ElasticTransform(alpha=100, sigma=10, p=0.2),  # 新增弹性形变（保留血管连续性）
         A.GaussianBlur(blur_limit=(3, 5), p=0.1),  # 降低模糊概率，减轻特征模糊
-        A.Normalize(mean=[0.283, 0.283, 0.283], std=[0.162, 0.162, 0.162]),  # 归一化到0-1（医学图像无需ImageNet均值）
+        A.Normalize(mean=[0.283, 0.283, 0.283], std=[0.162, 0.162, 0.162]),  # 让不同图像的像素值处于同一尺度，归一化到0-1，降低亮度对比度影响。感兴趣自己搜一下如何算出本数据集的mean和std
         ToTensorV2()  # numpy(H,W,C)→tensor(C,H,W)
     ])
 
@@ -508,12 +506,12 @@ def main():
 
     # 2. 数据集路径（请根据实际路径修改！）
     data_paths = {
-        "train_images": "dataset1/training/images",
-        "train_masks": "dataset1/training/1st_manual",
-        "train_disc_masks": "dataset1/training/mask",
-        "test_images": "dataset1/test/images",
-        "test_masks": "dataset1/test/1st_manual",
-        "test_disc_masks": "dataset1/test/mask"
+        "train_images": "dataset1/training/images/",
+        "train_masks": "dataset1/training/1st_manual/",
+        "train_disc_masks": "dataset1/training/mask/",
+        "test_images": "dataset1/test/images/",
+        "test_masks": "dataset1/test/1st_manual/",
+        "test_disc_masks": "dataset1/test/mask/"
     }
 
     # 3. 获取数据转换逻辑
@@ -581,7 +579,7 @@ def main():
     # --------------------------
     # 8.3 初始化模型、损失函数、优化器
     # --------------------------
-    # 1. 初始化U-Net模型
+    # 1. 实例化U-Net模型
     model = UNet(
         n_channels=DATASET_CONFIG["n_channels"],
         n_classes=DATASET_CONFIG["n_classes"],
@@ -589,7 +587,7 @@ def main():
     ).to(device)
 
     # 2. 损失函数：DiceLoss()（解决血管占比不均衡问题）
-    criterion = DiceLoss(
+    criterion = DiceLoss(#类的实例化
         class_weights=torch.tensor(DATASET_CONFIG["class_weights"], dtype=torch.float32)
     )
 
@@ -602,7 +600,7 @@ def main():
     # 4. 学习率调度器：验证损失停滞时降低学习率（避免局部最优）
     scheduler = optim.lr_scheduler.ReduceLROnPlateau(
         optimizer,
-        mode='min',  # 监控“最小化验证损失”
+        mode='min',  # 监控 validation loss达到最小值时，才认为模型优化效果提升
         factor=0.6,  # 学习率 *= 0.6
         patience=3,  # 5个epoch损失无改善则调整
         min_lr=5e-7  # 最小学习率（避免过低导致不收敛）
@@ -665,7 +663,7 @@ def main():
         images = images.to(device)
 
         # 模型预测
-        outputs = model(images)
+        outputs = model(images)#Unet中定义的forward函数
         _, preds = torch.max(outputs, dim=1)
 
         # 创建可视化图（4行4列：输入图像→视盘掩码→真实掩码→预测掩码）

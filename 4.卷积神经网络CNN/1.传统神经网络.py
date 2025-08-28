@@ -2,7 +2,7 @@ import os
 os.environ["KMP_DUPLICATE_LIB_OK"] = "TRUE"
 from torchvision import datasets
 import torch
-data_folder = '/content/'
+data_folder = 'dataset2'
 fmnist = datasets.FashionMNIST(data_folder, download=True, train=True)
 tr_images = fmnist.data
 tr_targets = fmnist.targets
@@ -69,41 +69,46 @@ def val_loss(x, y, model, loss_fn):
 trn_dl, val_dl = get_data()
 model, loss_fn, optimizer = get_model()
 
-train_losses, train_accuracies = [], []
-val_losses, val_accuracies = [], []
-for epoch in range(5):
+trn_dl, val_dl = get_data()
+model, loss_fn, optimizer = get_model()
+train_losses, train_accuracies = [], []# 训练集：所有epoch的损失和准确率
+val_losses, val_accuracies = [], []# 验证集：所有epoch的损失和准确率
+for epoch in range(30):
     print(epoch)
-    train_epoch_losses, train_epoch_accuracies = [], []
+    train_epoch_losses, train_epoch_accuracies = [], []# 临时存储当前epoch的训练批次损失和样本准确率
     for ix, batch in enumerate(iter(trn_dl)):
         x, y = batch
         batch_loss = train_batch(x, y, model, optimizer, loss_fn)
         train_epoch_losses.append(batch_loss)
-    train_epoch_loss = np.array(train_epoch_losses).mean()
+    train_epoch_loss = np.array(train_epoch_losses).mean()#计算当前epoch的训练集平均损失
+    train_losses.append(train_epoch_loss)  # 将当前epoch的训练集损失保存到列表中
 
     for ix, batch in enumerate(iter(trn_dl)):
         x, y = batch
-        is_correct = accuracy(x, y, model)
-        train_epoch_accuracies.extend(is_correct)
-    train_epoch_accuracy = np.mean(train_epoch_accuracies)
+        is_correct = accuracy(x, y, model)#计算当前批次的样本准确度
+        train_epoch_accuracies.extend(is_correct)#将当前批次的样本准确度True/False添加到列表中
+    train_epoch_accuracy = np.mean(train_epoch_accuracies)#计算当前epoch的训练集平均准确度，将布尔转为0-1的浮点数，然后求平均
+    train_accuracies.append(train_epoch_accuracy)  # 将当前epoch的训练集准确度添加到列表中
 
+    val_epoch_losses, val_epoch_accuracies = [], []  # 初始化测试集的损失和准确度列表
     for ix, batch in enumerate(iter(val_dl)):
         x, y = batch
-        val_is_correct = accuracy(x, y, model)
-        validation_loss = val_loss(x, y, model, loss_fn)
-    val_epoch_accuracy = np.mean(val_is_correct)
+        val_batch_loss = val_loss(x, y, model, loss_fn)  # 仅向前传播，不更新参数
+        val_epoch_losses.append(val_batch_loss)  # 将当前epoch的测试集损失添加到列表中
+        val_is_correct = accuracy(x, y, model)  # 计算当前批次的样本准确度
+        val_epoch_accuracies.extend(val_is_correct)  # 将当前批次的样本准确度True/False添加到列表中
+    val_epoch_loss = np.mean(val_epoch_losses)  # 计算当前epoch的测试集平均损失
+    val_losses.append(val_epoch_loss)  # 将当前epoch的测试集损失和准确度添加到列表中
+    val_epoch_accuracy = np.mean(val_epoch_accuracies)  # 计算当前epoch的测试集平均准确度，将布尔转为0-1的浮点数，然后求平均
+    val_accuracies.append(val_epoch_accuracy)  # 之所以不用extend,是因为val_epoch_accuracy是一个浮点数，而train_epoch_accuracies是一个列表
 
-    train_losses.append(train_epoch_loss)
-    train_accuracies.append(train_epoch_accuracy)
-    val_losses.append(validation_loss)
-    val_accuracies.append(val_epoch_accuracy)
-
-ix = 24300
+ix = 24300#选择一个样本进行鲁棒性测试
 plt.imshow(tr_images[ix], cmap='gray')
 plt.title(fmnist.classes[tr_targets[ix]])
 plt.show()
 #对图像进行预处理，执行模型构建时的处理步骤
 img = tr_images[ix]/255.#与训练时预处理一致
-img = img.view(28*28)
+img = img.view(-1,28*28)
 img = img.to(device)
 
 np_output = model(img).cpu().detach().numpy()#model(img)得到原始 logits（未经过归一化），再将张量从计算图中分离出来（不算梯度），转化为numpy数组
@@ -116,20 +121,19 @@ for px in range(-5,6):#px为正数时，图像向右移动px个像素，px为负
   #对图像进行预处理
   img = tr_images[ix]/255.#与训练时预处理一致
   img = img.view(28, 28)
-  #img2 = np.zeros((28,28))
-  img2 = np.roll(img, px, axis=1)#axis=1表示沿着列方向移动（0表示沿着行方向移动），右侧超出的部分会从左侧补回（循环平移）
+  img2 = np.roll(img, px, axis=1)#axis=1表示水平方向移动（0表示竖直方向移动），右侧超出的部分会从左侧补回（循环平移）
   plt.imshow(img2)#显示移动后的图像
   plt.show()
-  img3 = torch.Tensor(img2).view(28*28).to(device)#将平移后的图像展平为（784,）的一维张量，也叫784维向量
-  np_output = model(img3).cpu().detach().numpy()
+  img3 = torch.Tensor(img2).view(-1,28*28).to(device)#将平移后的图像展平为（784,）的一维张量，也叫784维向量
+  np_output = model(img3).cpu().detach().numpy()#softmax概率分布
   preds.append(np.exp(np_output)/np.sum(np.exp(np_output)))
 print(preds)
 #将预测结果存储到preds中，并绘制热力图。
-import seaborn as sns
+import seaborn as sns#导入seaborn库，用于绘制热力图。
 fig, ax = plt.subplots(1,1, figsize=(12,10))#设置画布大小，1行1列，figsize为画布大小，单位为英寸，12为宽，10为高。fig为画布对象，ax为画布上的子图对象。
 plt.title('Probability of each class for various translations')#设置标题
 sns.heatmap(np.array(preds), annot=True, ax=ax, fmt='.2f', xticklabels=fmnist.classes, yticklabels=[str(i)+str(' pixels') for i in range(-5,6)], cmap='gray')
 #np.array(preds)表示将preds转换为numpy数组，annot=True表示显示每个格子的值，ax=ax表示将热力图绘制在ax上，fmt='.2f'表示小数点后保留两位，xticklabels表示x轴上的标签，yticklabels表示y轴上的标签，cmap='gray'表示使用灰度色彩。
-#设置x轴标签为fmnist.classes，y轴标签为[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]，即平移5个像素的结果。
+#设置x轴标签为fmnist.classes，y轴标签为[-5, -4, -3, -2, -1, 0, 1, 2, 3, 4, 5]+字符串' pixels'，即平移5个像素的结果。
 plt.show()
 #我们发现，平移后，模型预测的概率分布发生了变化，且变化幅度较大，这是传统神经网络存在的问题，没有学习到平移不变性。

@@ -11,21 +11,18 @@ from torch import nn
 from torch.utils.data import TensorDataset, Dataset, DataLoader
 from torch.optim import SGD, Adam
 device = 'cuda' if torch.cuda.is_available() else 'cpu'
-from torchvision import datasets
-import numpy as np
-import matplotlib.pyplot as plt
 #数据定义和处理
-X_train = torch.tensor([[[[1,2,3,4],[2,3,4,5],[5,6,7,8],[1,3,4,5]]],[[[-1,2,3,-4],[2,-3,4,5],[-5,6,-7,8],[-1,-3,-4,-5]]]]).to(device).float()#
+X_train = torch.tensor([[[[1,2,3,4],[2,3,4,5],[5,6,7,8],[1,3,4,5]]],[[[-1,2,3,-4],[2,-3,4,5],[-5,6,-7,8],[-1,-3,-4,-5]]]]).to(device).float()#(2,1,4,4)两个样本，1个通道，4行4列
 #print(X_train.shape)#torch.Size([2, 1, 4, 4])，2个样本，1个通道，4行4列（NCHW）
 X_train /= 8#归一化
-y_train = torch.tensor([0,1]).to(device).float().unsqueeze(1)#二分类任务,因为损失函数BCELoss()要求predition和标签的shape一致，所以这里需要先unsqueeze(1)，将[2,]变为[2,1]
+y_train = torch.tensor([0,1]).to(device).float().unsqueeze(1)#2个样本标签，二分类任务,因为损失函数BCELoss()要求predition和标签的shape一致，所以这里需要先unsqueeze(1)，将(2,)=[0,1]->(2,1)[[0],[1]]]
 #构建模型
 def get_model():
     model = nn.Sequential(
         nn.Conv2d(1, 1, kernel_size=3),#卷积层:输入4*4，滤波器大小为3*3，经过 3×3 卷积（无填充）后变为 形状变为[batch_size, 1, 2, 2]（4-3+1=2）。
         nn.MaxPool2d(2),#池化层：步长为2，特征图尺寸减半,此时特征图的形状是 [batch_size, 1, 1, 1]。
         nn.ReLU(),#激活层
-        nn.Flatten(),#展平层：展平为1维，为全连接层输入准备，形状变为 [batch_size, 1]（2个长度为 1 的一维向量）
+        nn.Flatten(),#展平层：“为全连接层准备的一维向量” 是 “2 维张量格式下的一维特征”—— 即 “样本数 + 1 维特征” 的结构（(N, 1)），而非纯 1 维的 (N,):（2,1,1,1）->(2,1)
         nn.Linear(1, 1),#全连接层：输入维度=1（每个样本有一个特征），输出维度=1（每个样本的预测值）。输出形状为[batch_size, 1]。
         nn.Sigmoid(),#激活层：sigmoid(x) = 1 / (1 + exp(-x))，将输出压缩到0-1之间，输出值是[batch_size, 1],适合二分类任务。
     ).to(device)

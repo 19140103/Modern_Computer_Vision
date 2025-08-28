@@ -21,10 +21,11 @@ model = nn.Sequential(
     nn.ReLU(),
     nn.Linear(8, 1)
 ).to(device)
+
 ##在终端执行如下命令安装torchsummary：pip install torchsummary
-##输出模型摘要
+##可视化模型结构
 from torchsummary import summary
-summary(model, input_size=(2,))  # input_size仅需特征维度，这里是一维张量，表示2个元素的一维向量， “1 个样本的 2 个特征”
+summary(model, input_size=(2,))  # input_size：一维张量，包含两个特征， x 的每个样本 [1,2]、[3,4] 等，特征数 = 2,默认批次-1指的是任意批次大小
 ##输出结果：output Shape: [-1,8],"-1"表示batch size，表示批次大小可变，“8” 表示输出维度。
 ##训练模型
 loss_func = nn.MSELoss()
