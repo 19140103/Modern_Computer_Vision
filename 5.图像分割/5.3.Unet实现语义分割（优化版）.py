@@ -96,7 +96,7 @@ class SegmentationDataset(Dataset):
             raise ValueError(f"无法读取血管掩码文件：{mask_path}")#确定能正常读取
         # 掩码Resize用最近邻插值（避免非整数类别），二值化到0-1
         mask = cv2.resize(mask, self.image_size, interpolation=cv2.INTER_NEAREST)
-        mask = (mask > 0).astype(np.uint8)  # 血管为白色255，背景为黑色0。布尔型非0像素设为1（血管），0为背景
+        mask = (mask > 0).astype(np.uint8)  # 血管为白色255，背景为黑色0。布尔型非0像素设为1（血管），0为背景,Unsigned 8-bit Integer
         if mask.sum() == 0:# 验证是否有血管像素
             raise ValueError(
                 f"致命错误：掩码 {mask_path} 中无血管像素！\n"
@@ -117,7 +117,7 @@ class SegmentationDataset(Dataset):
             if disc_mask is not None:
                 # 预处理：Resize→二值化（视盘区域=0，非视盘区域=1，用于后续过滤）
                 disc_mask = cv2.resize(disc_mask, self.image_size, interpolation=cv2.INTER_NEAREST)
-                disc_mask = (disc_mask > 0).astype(np.uint8)# 视盘区域（原白色 255）→1，非视盘（原黑色 0）→0
+                disc_mask = (disc_mask > 0).astype(np.uint8)# 视盘区域（原白色 255）→1，非视盘（原黑色 0）→0,Unsigned 8-bit Integer
 
 
         # 3. 应用数据转换/增强（同步处理图像、掩码）
@@ -602,7 +602,7 @@ def main():
         optimizer,
         mode='min',  # 监控 validation loss达到最小值时，才认为模型优化效果提升
         factor=0.6,  # 学习率 *= 0.6
-        patience=3,  # 5个epoch损失无改善则调整
+        patience=3,  # 3个epoch损失无改善则调整
         min_lr=5e-7  # 最小学习率（避免过低导致不收敛）
     )
 

@@ -1,0 +1,8 @@
+retina_segmentation/
+├── config.py          # 配置参数（超参、路径等）
+├── dataset.py         # 数据集类（数据读取与预处理）
+├── model.py           # U-Net模型定义
+├── metrics.py         # 评估指标（Dice系数、损失函数）
+├── trainer.py         # 训练与评估逻辑
+├── utils.py           # 工具函数（数据转换、可视化等）
+└── main.py            # 主程序（串联所有模块）
